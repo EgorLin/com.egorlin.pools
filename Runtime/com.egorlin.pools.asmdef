@@ -1,0 +1,16 @@
+{
+    "name": "com.egorlin.pools",
+    "rootNamespace": "EgorLin.Pools",
+    "references": [
+        "GUID:035131e8c8163ea18905903ca60fc32d"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,5 @@
+{
+  "name": "com.egorlin.pools.Editor",
+  "rootNamespace": "EgorLin.Pools.Editor",
+  "includePlatforms": ["Editor"]
+}
