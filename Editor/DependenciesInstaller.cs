@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.PackageManager;
 
-namespace EgorLin.Tools.Editor.Editor
+namespace EgorLin.Pools.Editor
 {
     [InitializeOnLoad]
     public static class DependenciesInstaller
     {
-        static readonly Dictionary<string, string> Packages = new()
+        private static readonly Dictionary<string, string> Packages = new()
         {
             { "com.egorlin.pools", "https://github.com/egorlin/com.egorlin.pools.git#1.0.0" },
         };
@@ -16,6 +16,8 @@ namespace EgorLin.Tools.Editor.Editor
         {
             var listRequest = Client.List(offlineMode: false, includeIndirectDependencies: true);
             EditorApplication.update += WaitForList;
+            
+            return;
 
             void WaitForList()
             {
