@@ -1,6 +1,6 @@
 {
   "name": "com.egorlin.pools",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "displayName": "Pools",
   "description": "C# Pools",
   "unity": "6000.3",
