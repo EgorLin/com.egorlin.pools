@@ -9,7 +9,7 @@ namespace EgorLin.Pools.Editor
     {
         private static readonly Dictionary<string, string> Packages = new()
         {
-            { "com.egorlin.pools", "https://github.com/egorlin/com.egorlin.pools.git#1.0.0" },
+            { "com.egorlin.collections", "https://github.com/egorlin/com.egorlin.collections.git#1.0.0" },
         };
 
         static DependenciesInstaller()
