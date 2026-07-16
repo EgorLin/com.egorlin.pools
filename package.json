@@ -5,5 +5,7 @@
   "description": "C# Pools",
   "unity": "6000.3",
   "author": { "name": "EgorLin" },
-  "dependencies": {}
+  "dependencies": {
+    "com.egorlin.collections" : "https://github.com/egorlin/com.egorlin.collections.git#1.0.0"
+  }
 }
