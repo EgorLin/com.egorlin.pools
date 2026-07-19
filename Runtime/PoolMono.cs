@@ -1,4 +1,4 @@
-#if UNITY_6000_0_OR_NEWER
+#if UNITY_6000_3_OR_NEWER
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,6 +8,17 @@ namespace EgorLin.Pools
     {
         private static readonly Dictionary<T, Stack<T>> mapPrefabInstances = new();
         private static readonly Dictionary<T, T> instanceToPrefab = new();
+        
+        static PoolMono()
+        {
+            PoolMonoResetRegistry.Register(Clear);
+        }
+
+        private static void Clear()
+        {
+            mapPrefabInstances.Clear();
+            instanceToPrefab.Clear();
+        }
         
         public static T Spawn(T prefab, Transform parent = null)
         {
