@@ -1,5 +1,13 @@
+using System;
+using System.Collections.Generic;
+
 namespace EgorLin.Pools
 {
+    public interface IPoolResettable
+    {
+        void ResetForPool();
+    }
+
 #if ECS_COMPILE_IL2CPP_OPTIONS
 	[Unity.IL2CPP.CompilerServices.Il2CppSetOptionAttribute(Unity.IL2CPP.CompilerServices.Option.NullChecks, false),
 	 Unity.IL2CPP.CompilerServices.Il2CppSetOptionAttribute(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, false),
@@ -7,7 +15,7 @@ namespace EgorLin.Pools
 #endif
     public static class PoolClass<T> where T : class, new()
     {
-        public static readonly PoolInternalBase Pool = new(() => new T(), null);
+        public static readonly PoolInternalBase Pool = new(() => new T(), ClassPoolReset.Reset, typeof(T));
 
         public static T Spawn()
         {
@@ -16,8 +24,9 @@ namespace EgorLin.Pools
 
         public static void Recycle(ref T instance)
         {
-            Pool.Recycle(instance);
+            var value = instance;
             instance = null;
+            Recycle(value);
         }
 
         public static void Recycle(T instance)
@@ -33,28 +42,26 @@ namespace EgorLin.Pools
 #endif
     public static class PoolClassInterface<T> where T : class
     {
-        private static readonly PoolInternalBase Pool = new(null, null);
+        private static readonly ClassPoolsByType Pools = new();
 
         public static TReal Spawn<TReal>() where TReal : class, new()
         {
-            var instance = (T) Pool.Spawn();
-            if (instance == null)
-            {
-                return new TReal();
-            }
+            if (!typeof(T).IsAssignableFrom(typeof(TReal)))
+                throw new ArgumentException($"{typeof(TReal)} must be assignable to {typeof(T)}.");
 
-            return (TReal) (object) instance;
+            return Pools.Spawn<TReal>();
         }
 
         public static void Recycle(ref T instance)
         {
-            Pool.Recycle(instance);
+            var value = instance;
             instance = null;
+            Recycle(value);
         }
 
         public static void Recycle(T instance)
         {
-            Pool.Recycle(instance);
+            Pools.Recycle(instance);
         }
     }
     
@@ -65,28 +72,16 @@ namespace EgorLin.Pools
 #endif
     public static class PoolClassCustom<T> where T : class
     {
-        // ReSharper disable once StaticMemberInGenericType
-        private static readonly PoolInternalBase PoolCustom = new(null, null);
+        private static readonly ClassPoolsByType Pools = new();
 
         public static TCustom Spawn<TCustom>() where TCustom : class, T, new()
         {
-            object objBase = PoolCustom.Spawn();
-            if (objBase != null && !(objBase is TCustom))
-            {
-                PoolCustom.Recycle(objBase);
-            }
-
-            if (objBase as TCustom == null)
-            {
-                return new TCustom();
-            }
-
-            return (TCustom) objBase;
+            return Pools.Spawn<TCustom>();
         }
 
         public static void Recycle<TCustom>(TCustom instance) where TCustom : class, T
         {
-            PoolCustom.Recycle(instance);
+            Pools.Recycle(instance);
         }
     }
     
@@ -97,7 +92,7 @@ namespace EgorLin.Pools
 #endif
     public static class PoolClassMainThread<T> where T : class, new()
     {
-        private static readonly PoolInternalBaseNoStackPool Pool = new(() => new T(), null);
+        private static readonly PoolInternalBaseNoStackPool Pool = new(() => new T(), ClassPoolReset.Reset);
 
         public static T Spawn()
         {
@@ -106,13 +101,56 @@ namespace EgorLin.Pools
 
         public static void Recycle(ref T instance)
         {
-            Pool.Recycle(instance);
+            var value = instance;
             instance = null;
+            Recycle(value);
         }
 
         public static void Recycle(T instance)
         {
             Pool.Recycle(instance);
+        }
+    }
+
+    internal static class ClassPoolReset
+    {
+        internal static void Reset(object instance)
+        {
+            if (instance is IPoolResettable resettable)
+                resettable.ResetForPool();
+        }
+    }
+
+    internal sealed class ClassPoolsByType
+    {
+        private readonly Dictionary<Type, PoolInternalBase> pools = new();
+
+        private PoolInternalBase GetPool(Type type)
+        {
+#if MULTITHREAD_SUPPORT
+            lock (pools)
+#endif
+            {
+                if (!pools.TryGetValue(type, out var pool))
+                {
+                    pools.Add(type, pool = new PoolInternalBase(null, ClassPoolReset.Reset, type));
+                }
+
+                return pool;
+            }
+        }
+
+        internal T Spawn<T>() where T : class, new()
+        {
+            var pool = GetPool(typeof(T));
+            pool.SetFactoryIfMissing(() => new T());
+            return (T)pool.Spawn();
+        }
+
+        internal void Recycle(object instance)
+        {
+            if (instance != null)
+                GetPool(instance.GetType()).Recycle(instance);
         }
     }
 }

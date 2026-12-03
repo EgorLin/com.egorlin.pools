@@ -10,8 +10,15 @@ namespace EgorLin.Pools
 #endif
     public static class PoolHashSet<T>
     {
-        private static readonly PoolInternalBase Pool = new(() => new HashSet<T>(),
-            obj => ((HashSet<T>)obj).Clear());
+        internal static readonly PoolInternalBase Pool = new(() => new HashSet<T>(),
+            obj => ((HashSet<T>)obj).Clear(), typeof(HashSet<T>), PoolInternalBase.MaxCollectionInstances, CanCache);
+
+        private static bool CanCache(object instance)
+        {
+            var set = (HashSet<T>)instance;
+            return set.GetType() == typeof(HashSet<T>) && ReferenceEquals(set.Comparer, EqualityComparer<T>.Default) &&
+                   set.EnsureCapacity(0) <= PoolInternalBase.MaxCollectionCapacity;
+        }
 
         public static PooledHashSet<T> Spawn()
         {
@@ -20,31 +27,36 @@ namespace EgorLin.Pools
 
         public static void Recycle(ref HashSet<T> instance)
         {
-            Pool.Recycle(instance);
+            var value = instance;
             instance = null;
+            Recycle(value);
         }
 
         public static void Recycle(HashSet<T> instance)
         {
             Pool.Recycle(instance);
         }
+
+        public static void Recycle(PooledHashSet<T> lease)
+        {
+            lease.Dispose();
+        }
     }
 
     public readonly struct PooledHashSet<T> : IDisposable
     {
         public readonly HashSet<T> Value;
+        private readonly long version;
 
         public PooledHashSet(HashSet<T> value)
         {
             Value = value;
+            version = PoolHashSet<T>.Pool.GetLeaseVersion(value);
         }
 
         public void Dispose()
         {
-            if (Value != null)
-            {
-                PoolHashSet<T>.Recycle(Value);
-            }
+            PoolHashSet<T>.Pool.RecycleLease(Value, version);
         }
 
         public static implicit operator HashSet<T>(PooledHashSet<T> pooled)

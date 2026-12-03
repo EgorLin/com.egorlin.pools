@@ -10,8 +10,17 @@ namespace EgorLin.Pools
 #endif
     public static class PoolDictionary<TKey, TValue>
     {
-        private static readonly PoolInternalBase Pool = new(() => new Dictionary<TKey, TValue>(),
-            obj => ((Dictionary<TKey, TValue>)obj).Clear());
+        internal static readonly PoolInternalBase Pool = new(() => new Dictionary<TKey, TValue>(),
+            obj => ((Dictionary<TKey, TValue>)obj).Clear(), typeof(Dictionary<TKey, TValue>),
+            PoolInternalBase.MaxCollectionInstances, CanCache);
+
+        private static bool CanCache(object instance)
+        {
+            var dictionary = (Dictionary<TKey, TValue>)instance;
+            return dictionary.GetType() == typeof(Dictionary<TKey, TValue>) &&
+                   ReferenceEquals(dictionary.Comparer, EqualityComparer<TKey>.Default) &&
+                   dictionary.EnsureCapacity(0) <= PoolInternalBase.MaxCollectionCapacity;
+        }
 
         public static PooledDictionary<TKey, TValue> Spawn()
         {
@@ -20,31 +29,36 @@ namespace EgorLin.Pools
 
         public static void Recycle(ref Dictionary<TKey, TValue> instance)
         {
-            Pool.Recycle(instance);
+            var value = instance;
             instance = null;
+            Recycle(value);
         }
 
         public static void Recycle(Dictionary<TKey, TValue> instance)
         {
             Pool.Recycle(instance);
         }
+
+        public static void Recycle(PooledDictionary<TKey, TValue> lease)
+        {
+            lease.Dispose();
+        }
     }
 
     public readonly struct PooledDictionary<TKey, TValue> : IDisposable
     {
         public readonly Dictionary<TKey, TValue> Value;
+        private readonly long version;
 
         public PooledDictionary(Dictionary<TKey, TValue> value)
         {
             Value = value;
+            version = PoolDictionary<TKey, TValue>.Pool.GetLeaseVersion(value);
         }
 
         public void Dispose()
         {
-            if (Value != null)
-            {
-                PoolDictionary<TKey, TValue>.Recycle(Value);
-            }
+            PoolDictionary<TKey, TValue>.Pool.RecycleLease(Value, version);
         }
 
         public TValue this[TKey key]

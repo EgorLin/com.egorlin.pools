@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using EgorLin.Collections.Unsafe;
 
 namespace EgorLin.Pools
@@ -10,8 +11,17 @@ namespace EgorLin.Pools
 #endif
     public static class PoolFastList<T>
     {
-        private static readonly PoolInternalBase Pool = new(() => new FastList<T>(),
-            obj => ((FastList<T>)obj).Clear());
+        internal static readonly PoolInternalBase Pool = new(() => new FastList<T>(),
+            Reset, typeof(FastList<T>), PoolInternalBase.MaxCollectionInstances,
+            obj => ((FastList<T>)obj).data.Length <= PoolInternalBase.MaxCollectionCapacity);
+
+        private static void Reset(object instance)
+        {
+            var list = (FastList<T>)instance;
+            list.Clear();
+            list.comparer = EqualityComparer<T>.Default;
+            list.lastSwappedIndex = -1;
+        }
 
         public static PooledFastList<T> Spawn()
         {
@@ -20,23 +30,31 @@ namespace EgorLin.Pools
 
         public static void Recycle(ref FastList<T> instance)
         {
-            Pool.Recycle(instance);
+            var value = instance;
             instance = null;
+            Recycle(value);
         }
 
         public static void Recycle(FastList<T> instance)
         {
             Pool.Recycle(instance);
         }
+
+        public static void Recycle(PooledFastList<T> lease)
+        {
+            lease.Dispose();
+        }
     }
 
     public readonly struct PooledFastList<TItem> : IDisposable
     {
         public readonly FastList<TItem> Value;
+        private readonly long version;
 
         public PooledFastList(FastList<TItem> value)
         {
             Value = value;
+            version = PoolFastList<TItem>.Pool.GetLeaseVersion(value);
         }
 
         public TItem[] data => Value.data;
@@ -44,10 +62,7 @@ namespace EgorLin.Pools
 
         public void Dispose()
         {
-            if (Value != null)
-            {
-                PoolFastList<TItem>.Recycle(Value);
-            }
+            PoolFastList<TItem>.Pool.RecycleLease(Value, version);
         }
 
         public static implicit operator FastList<TItem>(PooledFastList<TItem> pooled)

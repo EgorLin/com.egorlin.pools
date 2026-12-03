@@ -6,41 +6,36 @@ namespace EgorLin.Pools
 {
     public static class ExtensionsType
     {
-        private static readonly Dictionary<ItemImplementsInterface, bool> _mapImplementsInterface = new();
-
         public static IEnumerable<Type> GetTypes<T>()
         {
-            Type typeInterface = typeof(T);
-
-            IEnumerable<Type> types = AppDomain.CurrentDomain.GetAssemblies()
-                .SelectMany(s => s.GetTypes())
-                .Where(p => !p.IsAbstract && p.ImplementsInterface(typeInterface));
-
-            foreach (Type t in types)
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
-                yield return t;
+                Type[] types;
+                try
+                {
+                    types = assembly.GetTypes();
+                }
+                catch (System.Reflection.ReflectionTypeLoadException exception)
+                {
+                    types = exception.Types;
+                }
+
+                foreach (var type in types)
+                {
+                    if (type != null && !type.IsAbstract && !type.ContainsGenericParameters &&
+                        typeof(T).IsAssignableFrom(type))
+                        yield return type;
+                }
             }
         }
 
         public static string PrettyName(this Type type)
         {
-            // if (type.GetGenericArguments().Length == 0)
-            // {
-            //     return type.Name;
-            // }
-            //
-            // Type[] genericArguments = type.GetGenericArguments();
-            // string typeDefinition = type.Name;
-            // int index = typeDefinition.IndexOf("`", StringComparison.Ordinal);
-            //
-            //
-            // string unmangledName = typeDefinition[..index];
-            // return unmangledName + "<" + string.Join(",", genericArguments.Select(PrettyName)) + ">";
+            if (type.IsArray)
+                return type.GetElementType().PrettyName() + "[" + new string(',', type.GetArrayRank() - 1) + "]";
 
-            // Use the type's name and format it
             string typeName = type.Name;
 
-            // Handle generic types
             if (type.IsGenericType)
             {
                 int indexOf = typeName.IndexOf('`');
@@ -51,55 +46,13 @@ namespace EgorLin.Pools
                 }
             }
 
-            // Optional: Handle arrays
-            if (type.IsArray)
-            {
-                typeName = type.GetElementType().PrettyName() + "[]";
-            }
-
             return typeName;
         }
 
         public static bool ImplementsInterface(this Type type, Type interfaceType)
         {
-            var itemImplementsInterface = new ItemImplementsInterface(type, interfaceType);
-
-            if (_mapImplementsInterface.TryGetValue(itemImplementsInterface, out bool value))
-            {
-                return value;
-            }
-
-            value = type.GetInterface(interfaceType.FullName) != null;
-            _mapImplementsInterface[itemImplementsInterface] = value;
-
-            return value;
-        }
-
-        private readonly struct ItemImplementsInterface : IEquatable<ItemImplementsInterface>
-        {
-            private readonly Type _type;
-            private readonly Type _interfaceType;
-
-            public ItemImplementsInterface(Type type, Type interfaceType)
-            {
-                _type = type;
-                _interfaceType = interfaceType;
-            }
-
-            public bool Equals(ItemImplementsInterface other)
-            {
-                return Equals(_type, other._type) && Equals(_interfaceType, other._interfaceType);
-            }
-
-            public override bool Equals(object obj)
-            {
-                return obj is ItemImplementsInterface other && Equals(other);
-            }
-
-            public override int GetHashCode()
-            {
-                return HashCode.Combine(_type, _interfaceType);
-            }
+            return type != null && interfaceType != null && interfaceType.IsInterface &&
+                   interfaceType.IsAssignableFrom(type);
         }
     }
 }

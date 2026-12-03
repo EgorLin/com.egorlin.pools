@@ -6,6 +6,7 @@
   "unity": "6000.3",
   "author": { "name": "EgorLin" },
   "dependencies": {
-    "com.egorlin.collections" : "https://github.com/egorlin/com.egorlin.collections.git#1.0.1"
+    "com.egorlin.collections": "1.0.1",
+    "com.unity.ugui": "2.0.0"
   }
 }

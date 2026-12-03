@@ -10,8 +10,17 @@ namespace EgorLin.Pools
 #endif
     public static class PoolStack<T>
     {
-        private static readonly PoolInternalBase Pool = new(() => new Stack<T>(),
-            obj => ((Stack<T>)obj).Clear());
+        internal static readonly PoolInternalBase Pool = new(() => new Stack<T>(),
+            Reset, typeof(Stack<T>), PoolInternalBase.MaxCollectionInstances,
+            obj => obj.GetType() == typeof(Stack<T>));
+
+        private static void Reset(object instance)
+        {
+            var stack = (Stack<T>)instance;
+            stack.Clear();
+            // Stack<T> does not expose capacity on Unity's .NET Standard profile.
+            stack.TrimExcess();
+        }
 
         public static PooledStack<T> Spawn()
         {
@@ -20,33 +29,38 @@ namespace EgorLin.Pools
 
         public static void Recycle(ref Stack<T> instance)
         {
-            Pool.Recycle(instance);
+            var value = instance;
             instance = null;
+            Recycle(value);
         }
 
         public static void Recycle(Stack<T> instance)
         {
             Pool.Recycle(instance);
         }
+
+        public static void Recycle(PooledStack<T> lease)
+        {
+            lease.Dispose();
+        }
     }
 
     public readonly struct PooledStack<TItem> : IDisposable
     {
         public readonly Stack<TItem> Value;
+        private readonly long version;
 
         public PooledStack(Stack<TItem> value)
         {
             Value = value;
+            version = PoolStack<TItem>.Pool.GetLeaseVersion(value);
         }
 
         public int Count => Value.Count;
 
         public void Dispose()
         {
-            if (Value != null)
-            {
-                PoolStack<TItem>.Recycle(Value);
-            }
+            PoolStack<TItem>.Pool.RecycleLease(Value, version);
         }
 
         public static implicit operator Stack<TItem>(PooledStack<TItem> pooled)

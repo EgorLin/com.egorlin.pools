@@ -10,8 +10,17 @@ namespace EgorLin.Pools
 #endif
     public static class PoolIntHashMap<TValue>
     {
-        private static readonly PoolInternalBase Pool = new(() => new IntHashMap<TValue>(),
-            obj => ((IntHashMap<TValue>)obj).Clear());
+        internal static readonly PoolInternalBase Pool = new(() => new IntHashMap<TValue>(),
+            obj => ((IntHashMap<TValue>)obj).Clear(), typeof(IntHashMap<TValue>), PoolInternalBase.MaxCollectionInstances,
+            obj => ((IntHashMap<TValue>)obj).capacity is > 0 and <= PoolInternalBase.MaxCollectionCapacity,
+            Retire);
+
+        private static void Retire(object instance)
+        {
+            // Collections 1.0.1 falls back to the IntHashMap finalizer.
+            if (instance is IDisposable disposable)
+                disposable.Dispose();
+        }
 
         public static PooledIntHashMap<TValue> Spawn()
         {
@@ -20,31 +29,36 @@ namespace EgorLin.Pools
 
         public static void Recycle(ref IntHashMap<TValue> instance)
         {
-            Pool.Recycle(instance);
+            var value = instance;
             instance = null;
+            Recycle(value);
         }
 
         public static void Recycle(IntHashMap<TValue> instance)
         {
             Pool.Recycle(instance);
         }
+
+        public static void Recycle(PooledIntHashMap<TValue> lease)
+        {
+            lease.Dispose();
+        }
     }
 
     public readonly struct PooledIntHashMap<TValue> : IDisposable
     {
         public readonly IntHashMap<TValue> Value;
+        private readonly long version;
 
         public PooledIntHashMap(IntHashMap<TValue> value)
         {
             Value = value;
+            version = PoolIntHashMap<TValue>.Pool.GetLeaseVersion(value);
         }
 
         public void Dispose()
         {
-            if (Value != null)
-            {
-                PoolIntHashMap<TValue>.Recycle(Value);
-            }
+            PoolIntHashMap<TValue>.Pool.RecycleLease(Value, version);
         }
 
         public static implicit operator IntHashMap<TValue>(PooledIntHashMap<TValue> pooled)

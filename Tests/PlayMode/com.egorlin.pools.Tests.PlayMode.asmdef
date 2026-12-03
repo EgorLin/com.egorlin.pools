@@ -1,0 +1,6 @@
+{
+    "name": "com.egorlin.pools.Tests.PlayMode",
+    "references": ["com.egorlin.pools"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

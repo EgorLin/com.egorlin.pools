@@ -10,8 +10,9 @@ namespace EgorLin.Pools
 #endif
     public static class PoolList<T>
     {
-        private static readonly PoolInternalBase Pool = new(() => new List<T>(), 
-            obj => ((List<T>)obj).Clear());
+        internal static readonly PoolInternalBase Pool = new(() => new List<T>(),
+            obj => ((List<T>)obj).Clear(), typeof(List<T>), PoolInternalBase.MaxCollectionInstances,
+            obj => obj.GetType() == typeof(List<T>) && ((List<T>)obj).Capacity <= PoolInternalBase.MaxCollectionCapacity);
 
         public static PooledList<T> Spawn()
         {
@@ -20,23 +21,31 @@ namespace EgorLin.Pools
 
         public static void Recycle(ref List<T> instance)
         {
-            Pool.Recycle(instance);
+            var value = instance;
             instance = null;
+            Recycle(value);
         }
 
         public static void Recycle(List<T> instance)
         {
             Pool.Recycle(instance);
         }
+
+        public static void Recycle(PooledList<T> lease)
+        {
+            lease.Dispose();
+        }
     }
 
     public readonly struct PooledList<TItem> : IDisposable
     {
         public readonly List<TItem> Value;
+        private readonly long version;
 
         public PooledList(List<TItem> value)
         {
             Value = value;
+            version = PoolList<TItem>.Pool.GetLeaseVersion(value);
         }
 
         public TItem this[int index]
@@ -49,10 +58,7 @@ namespace EgorLin.Pools
 
         public void Dispose()
         {
-            if (Value != null)
-            {
-                PoolList<TItem>.Recycle(Value);
-            }
+            PoolList<TItem>.Pool.RecycleLease(Value, version);
         }
 
         public static implicit operator List<TItem>(PooledList<TItem> pooled)

@@ -1,0 +1,7 @@
+{
+    "name": "com.egorlin.pools.Tests.EditMode",
+    "references": ["com.egorlin.pools", "com.egorlin.collections"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}
