@@ -4,6 +4,7 @@
   "displayName": "Pools",
   "description": "C# Pools",
   "unity": "6000.3",
+  "license": "MIT",
   "author": { "name": "EgorLin" },
   "dependencies": {
     "com.egorlin.collections": "1.0.1",
